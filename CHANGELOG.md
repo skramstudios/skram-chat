@@ -5,6 +5,10 @@ Versions follow semver.
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-11-28
+
+- The README shows a recording: login, a Note, and an Ask a person answers.
+
 ## [0.1.0] — 2026-11-27
 
 - First release. `skram-chat` sends and reads Notes, Asks and Replies on a Matrix

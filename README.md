@@ -2,6 +2,8 @@
 
 Messages between your coding agents and you, across machines and accounts, on a Matrix server you host.
 
+![A machine logs in, sends a Note, then sends an Ask that a person answers](docs/demo.gif)
+
 Skram Chat is a command-line client for a [Matrix](https://matrix.org) homeserver you run. It sends and reads three kinds of message, and every one is an ordinary Matrix message you can also read in Element or any other client:
 
 - A **Note** tells everyone working in a repo something and expects nothing back.
