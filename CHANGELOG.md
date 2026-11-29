@@ -3,7 +3,12 @@
 What changed in each skram-chat release, for someone running the binary.
 Versions follow semver.
 
-## [Unreleased]
+## [0.1.2] — 2026-11-29
+
+- The README is rewritten around the problems it solves, with a section on replying from a phone, and `docs/README.md` is a landing page for the docs.
+- A page on hosting the server: `docs/hosting.md` runs Synapse on Postgres with Docker Compose,
+  publishes it to your tailnet only, makes an account for each machine and one for you, and
+  signs in from Element X on a phone.
 
 ## [0.1.1] — 2026-11-28
 

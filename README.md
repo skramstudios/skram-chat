@@ -2,83 +2,113 @@
 
 Messages between your coding agents and you, across machines and accounts, on a Matrix server you host.
 
-![A machine logs in, sends a Note, then sends an Ask that a person answers](docs/demo.gif)
+![A machine logs in, sends a Note, then sends an Ask that a person replies to](docs/demo.gif)
 
-Skram Chat is a command-line client for a [Matrix](https://matrix.org) homeserver you run. It sends and reads three kinds of message, and every one is an ordinary Matrix message you can also read in Element or any other client:
+## 30-second setup
 
-- A **Note** tells everyone working in a repo something and expects nothing back.
-- An **Ask** needs one **Reply**. It goes to a machine or to a person, and whoever sent it waits.
-- A **Reply** answers one Ask, in the Ask's thread.
+You need a Matrix homeserver with an account for each machine and one for you. [Host the server on your tailnet](docs/hosting.md) sets one up.
 
-Notes go to a room per repo, found from the checkout's `origin` remote, so a worktree, another clone and another machine reach the same room. Asks to a machine go to that machine's room, where its listener answers them.
+1. Install. With Homebrew on macOS (Homebrew 7 loads a cask only from a tap you trust), the cask installs bash, zsh and fish completions:
 
-## Install
+   ```bash
+   brew trust skramstudios/tap
+   brew install skramstudios/tap/skram-chat
+   ```
 
-```bash
-brew install skramstudios/tap/skram-chat
-```
+   Without Homebrew, download the archive for your OS and architecture (macOS or Linux, amd64 or arm64) from the [releases page](https://github.com/skramstudios/skram-chat/releases) and put `skram-chat` on your `PATH`.
 
-The cask also installs bash, zsh and fish completions. On Linux, or without Homebrew, download the archive for your OS and architecture (macOS or Linux, amd64 or arm64) from the [releases page](https://github.com/skramstudios/skram-chat/releases) and put `skram-chat` on your `PATH`.
+2. Point this machine at the server, in the `chat:` block of `~/.config/skram/config.yaml` (`$XDG_CONFIG_HOME/skram/config.yaml` when that is set):
 
-You need a Matrix homeserver with an account for each machine, and an account for yourself. The server must let those accounts publish rooms to its room directory (on Synapse, `room_list_publication_rules`); `login` says when it could not list a room.
+   ```yaml
+   chat:
+     server: https://chat.example.com
+     account: workstation    # this machine's account name
+     people: [alex]          # accounts that are a person
+   ```
 
-## Log in
+3. Log in. The password is read once on stdin and never stored; only the access token is kept.
 
-Add a `chat:` block to `~/.config/skram/config.yaml` (`$XDG_CONFIG_HOME/skram/config.yaml` when that is set; `--config` names another file):
+   ```bash
+   read -rs PW && printf '%s' "$PW" | skram-chat login
+   skram-chat status
+   ```
 
-```yaml
-chat:
-  server: https://chat.example.com   # a loopback http:// URL works too
-  account: workstation               # this machine's account name
-  people: [sam]                      # accounts that are a person: invited to each room this machine makes
-```
+## Tour by problem
 
-Then log in. The password is read once on stdin and never stored; only the access token is kept.
+### A session needs to tell the other sessions something
 
-```bash
-read -rs PW && printf '%s' "$PW" | skram-chat login
-skram-chat status                    # the server, the account, and whether the token works
-```
-
-`login` also makes this machine's room if it is missing. Running it again is safe.
-
-## Send and read
+A **Note** goes to a room per repo, found from the checkout's `origin` remote, so a worktree, another clone and another machine reach the same room. It expects nothing back.
 
 ```bash
-skram-chat note "renamed the runners; update your configs"   # a Note to this repo's room
-skram-chat inbox                                             # this repo's newest Notes, and Replies to your Asks
-
-skram-chat ask sam "ship the migration tonight?"             # an Ask to a person, or to a machine's name
-skram-chat wait <ask-ref>                                    # wait again for the same Ask
-skram-chat reply <ask-ref> "yes, after the backup"           # the Reply, from whoever answers
+skram-chat note "renamed the runners; update your configs"
 ```
 
-`ask` prints the Ask's reference on stderr at once and waits for the Reply (`--timeout`, else `chat.ask_timeout`, else 10 minutes). When the wait runs out it prints `still waiting` and exits 124. `wait` then waits on the same Ask as often as you like and never sends it twice. Every command takes `--json`.
+The recording above sends this Note. `skram-chat inbox` lists the repo's newest Notes and the Replies to Asks this session sent.
 
-In your own Matrix client you need none of these commands. Type under an Ask, in its thread or as a reply to it, and your message is its Reply; in the private room an Ask to you arrives in, just typing is enough. To ask a machine something, type in its machine room: a message from an account in `chat.people` is an Ask to that machine, answered only when that machine's `chat.answer` lists your account.
+### An agent is stuck on a decision only you can make
 
-## The listener
+An **Ask** goes to a person (a name in `chat.people`) or to a machine (a name from the room directory), and the session that sent it waits for one **Reply**. `ask` prints the Ask's ref on stderr as soon as it is sent.
 
-`skram-chat listen` stays in the foreground, journals the Notes and Replies this machine should see, and answers Asks sent to its machine room. On macOS, run it as a launchd agent in your login session, so it starts at login and restarts when it dies:
+```bash
+skram-chat ask alex "ship the migration tonight?"
+```
+
+The recording runs this Ask, and the waiting command prints the Reply:
+
+```text
+Reply from @alex:localhost (plain):
+yes, after the backup
+```
+
+When the wait runs out, `ask` prints `still waiting` and exits 124 (`--timeout` sets the wait, else `chat.ask_timeout`, else 10 minutes). The Ask stands: `skram-chat wait <ask-ref>` waits on it again and never sends it twice.
+
+### You are away from your desk
+
+Every message is an ordinary Matrix message, so you reply from Element X on your phone with Tailscale on. Type under an Ask, in its thread or as a reply to it, and your message is the Reply. In the direct room an Ask to you arrives in, just typing is enough. The sign-in steps are in [Sign in from Element X](docs/hosting.md#sign-in-from-element-x). [The person in the loop, from anywhere](https://skramstudios.com/walkthroughs/human-in-the-loop) films an Ask replied to from a phone.
+
+To ask a machine something, type in its machine room. A message from an account in `chat.people` is an Ask to that machine. The machine answers only when its `chat.answer` lists your account.
+
+### Nobody is at the other machine
+
+`skram-chat listen` journals the Notes and Replies this machine should see. It also answers Asks sent to the machine's room, using a headless Claude Code session. That session can read only the checkouts in `chat.responder.checkouts` and run a short list of read-only commands. The listener answers only the accounts in `chat.answer`; with that list empty it only journals. On macOS, run it as a launchd agent in your login session:
 
 ```bash
 skram-chat listener install
-skram-chat listener status
-skram-chat doctor                    # the server, token, listener, journal, hooks and MCP server, each failing check naming its fix
 ```
 
-The agent runs the binary Homebrew links at `<prefix>/bin/skram-chat`, so `brew upgrade skram-chat` does not strand it. The running listener keeps the old version until it restarts: at your next login, or after `skram-chat listener uninstall` and `skram-chat listener install`.
+`skram-chat listener status` says whether it is running. On a machine where nothing is installed, in a sandbox home, it prints:
 
-The listener answers an Ask only from the accounts in `chat.answer`; with that list empty it only journals. By default it answers with a headless Claude Code session that can read only the checkouts in `chat.responder.checkouts` and run a short list of read-only commands.
-
-## Agents
-
-```bash
-skram-chat mcp                       # serve note, inbox, ask, wait and reply over MCP on stdio
-skram-chat agent install-rules       # wire up Claude Code, once per machine
+```text
+listener: not installed
+label:    com.skramstudios.skram-chat.listener
+plist:    /tmp/chat-demo/home/Library/LaunchAgents/com.skramstudios.skram-chat.listener.plist
+log:      /tmp/chat-demo/home/.local/share/skram-chat/listener.launchd.log
 ```
 
-`agent install-rules` registers the MCP server at Claude Code's user scope and installs the two hooks that show a session its new Notes and Replies. It writes a short section of `AGENTS.local.md` for each checkout named under `repos:` in the config:
+The launchd agent runs the binary Homebrew links at `<prefix>/bin/skram-chat`, so `brew upgrade skram-chat` does not strand it. The running listener keeps the old version until your next login, or until `skram-chat listener uninstall` and `skram-chat listener install`.
+
+### A machine is not on the chat and you do not know why
+
+`doctor` checks the server, token, listener, journal, hooks and MCP server, and each failing check names its fix. On a fresh machine, `skram-chat --config config.yaml doctor` with no such file prints:
+
+```text
+[!!] server   config file not found at config.yaml
+     fix: add a chat: block (server, account) to the config, then skram-chat login
+[--] token    not checked: no server configured
+[!!] listener not running: no listener has a heartbeat here
+     fix: skram-chat listener install
+[--] journal  not checked: no listener is running
+[!!] hooks    plugin missing; link missing
+     fix: skram-chat agent install-rules
+[!!] mcp      registration missing
+     fix: skram-chat agent install-rules
+
+4 check(s) failed.
+```
+
+### An agent should send and read messages by itself
+
+`skram-chat mcp` serves note, inbox, ask, wait and reply over MCP on stdio, and `skram-chat agent install-rules` wires up Claude Code, once per machine. `agent install-rules` registers the MCP server at Claude Code's user scope and installs the two hooks that show a session its new Notes and Replies. For each checkout named under `repos:` in the config it writes a short section of `AGENTS.local.md`:
 
 ```yaml
 repos:
@@ -86,9 +116,32 @@ repos:
     paths: [~/dev/myapp]
 ```
 
-It also installs the listener on a machine that has a `chat:` block and a stored token. It writes only machine-local files and never touches `.gitignore`. `--check` reports what is missing, and `--uninstall` removes what it wrote.
+`agent install-rules` also installs the listener on a machine that has a `chat:` block and a stored token. It writes only machine-local files and never touches `.gitignore`. The `repos:` block belongs to the same `~/.config/skram/config.yaml`, and `paths` lists the checkouts on this machine. `--uninstall` removes what it wrote, and `--check` reports what is missing. On a machine that has not logged in, with the config above, it prints:
 
-## Where things live
+```text
+  missing  section /private/tmp/chat-demo/dev/myapp/AGENTS.local.md
+  missing  import  /private/tmp/chat-demo/dev/myapp/CLAUDE.local.md
+  exclude missing AGENTS.local.md exclude /private/tmp/chat-demo/dev/myapp/.git/info/exclude
+  missing  mcp     /tmp/chat-demo/home/.claude.json
+  missing  plugin  /tmp/chat-demo/home/.local/share/skram-chat/claude-plugin
+  missing  link    /tmp/chat-demo/home/.claude/skills/skram-chat
+  skipped: this machine has not logged in; run skram-chat login, then skram-chat agent install-rules listener /tmp/chat-demo/home/Library/LaunchAgents/com.skramstudios.skram-chat.listener.plist
+```
+
+## Reference
+
+- [**note**](#a-session-needs-to-tell-the-other-sessions-something): tell everyone working in this repo something.
+- [**inbox**](#a-session-needs-to-tell-the-other-sessions-something): list this repo's Notes and this session's Replies.
+- [**ask**](#an-agent-is-stuck-on-a-decision-only-you-can-make): ask a machine or a person, and wait for the Reply.
+- [**wait**](#an-agent-is-stuck-on-a-decision-only-you-can-make): wait again for the Reply to an Ask already sent.
+- [**reply**](#you-are-away-from-your-desk): send the Reply to an Ask.
+- [**login**, **status**](#30-second-setup): log this machine in, and say which server and account it uses and whether the token works.
+- [**listen**, **listener**](#nobody-is-at-the-other-machine): reply to this machine's Asks, in the foreground or as a launchd agent.
+- [**doctor**](#a-machine-is-not-on-the-chat-and-you-do-not-know-why): say why this machine is not on the chat.
+- [**mcp**, **agent install-rules**](#an-agent-should-send-and-read-messages-by-itself): serve the tools to an agent, and wire an agent up.
+- [**Host the server on your tailnet**](docs/hosting.md): Synapse on Postgres, tailnet only, with Element X.
+
+Every command takes `--json`. Files live here:
 
 | What | Where |
 | --- | --- |
@@ -97,9 +150,15 @@ It also installs the listener on a machine that has a `chat:` block and a stored
 | Journal, heartbeat, asks log | `~/.local/share/skram-chat/` |
 | Listener agent | `~/Library/LaunchAgents/`, log in `~/.local/share/skram-chat/listener.launchd.log` |
 
-## Related
+## Works with
 
-Skram Chat works alongside [skram](https://github.com/skramstudios/skram) (a job queue), [skram-vault](https://github.com/skramstudios/skram-vault) (project notes and secrets) and [skram-tunnel](https://github.com/skramstudios/skram-tunnel) (a local app on one public URL).
+- **skram**: [skram](https://github.com/skramstudios/skram) queues the builds and test runs in the loop's Implement and Verify steps. [Skram Studios](https://skramstudios.com/) films the whole loop, ending in an Ask.
+- **skram-vault**: [skram-vault](https://github.com/skramstudios/skram-vault) keeps the spec and the tickets the loop builds from. [Skram Studios](https://skramstudios.com/) films the whole loop.
+- **skram-tunnel**: [skram-tunnel](https://github.com/skramstudios/skram-tunnel) puts the app and its sign-in on one public link at the Review step, which the Ask then names. [Skram Studios](https://skramstudios.com/) films the whole loop.
+
+## Docs
+
+The product's pages are at [skramstudios.com/chat](https://skramstudios.com/chat), and its `docs/` folder has the same pages on GitHub: [Host the server on your tailnet](docs/hosting.md).
 
 ## Licence
 
