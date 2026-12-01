@@ -47,7 +47,7 @@ The recording above sends this Note. `skram-chat inbox` lists the repo's newest 
 
 ### An agent is stuck on a decision only you can make
 
-An **Ask** goes to a person (a name in `chat.people`) or to a machine (a name from the room directory), and the session that sent it waits for one **Reply**. `ask` prints the Ask's ref on stderr as soon as it is sent.
+An **Ask** goes to a person (a name in `chat.people`) or to a machine (a name from the room directory), and the session that sent it waits for one **Reply**. `ask` prints the Ask's short ref (`ask_` and 8 characters) on stderr as soon as it is sent; `wait` and `reply` resolve it on that machine, and `--json` also gives the `long_ref`, which works from any machine. An Ask can also name a run (`skram-chat ask <run> "..."`): the sessions that took up that run are shown it, and any of them may Reply.
 
 ```bash
 skram-chat ask alex "ship the migration tonight?"
@@ -56,7 +56,7 @@ skram-chat ask alex "ship the migration tonight?"
 The recording runs this Ask, and the waiting command prints the Reply:
 
 ```text
-Reply from @alex:localhost (plain):
+Reply from @alex:localhost after 12s (plain):
 yes, after the backup
 ```
 
@@ -70,7 +70,7 @@ To ask a machine something, type in its machine room. A message from an account 
 
 ### Nobody is at the other machine
 
-`skram-chat listen` journals the Notes and Replies this machine should see. It also answers Asks sent to the machine's room, using a headless Claude Code session. That session can read only the checkouts in `chat.responder.checkouts` and run a short list of read-only commands. The listener answers only the accounts in `chat.answer`; with that list empty it only journals. On macOS, run it as a launchd agent in your login session:
+`skram-chat listen` journals the Notes and Replies this machine should see. It also answers Asks sent to the machine's room, using a headless Claude Code session. That session can read only the checkouts in `chat.responder.checkouts` and run a short list of read-only commands. The listener answers only the accounts in `chat.answer` (or every account on the server when it is `[all]`); with that list empty it only journals. On macOS, run it as a launchd agent in your login session:
 
 ```bash
 skram-chat listener install
@@ -108,7 +108,7 @@ The launchd agent runs the binary Homebrew links at `<prefix>/bin/skram-chat`, s
 
 ### An agent should send and read messages by itself
 
-`skram-chat mcp` serves note, inbox, ask, wait and reply over MCP on stdio, and `skram-chat agent install-rules` wires up Claude Code, once per machine. `agent install-rules` registers the MCP server at Claude Code's user scope and installs the two hooks that show a session its new Notes and Replies. For each checkout named under `repos:` in the config it writes a short section of `AGENTS.local.md`:
+`skram-chat mcp` serves note, inbox, ask, wait and reply over MCP on stdio, and `skram-chat agent install-rules` wires up Claude Code, once per machine. `agent install-rules` registers the MCP server at Claude Code's user scope and installs the three hooks that show a session its new Notes and Replies (at its next prompt and after each tool call; `skram-chat inbox --follow` streams the same entries for a Monitor). For each checkout named under `repos:` in the config it writes a short section of `AGENTS.local.md`:
 
 ```yaml
 repos:
