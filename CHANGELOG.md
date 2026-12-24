@@ -3,6 +3,10 @@
 What changed in each skram-chat release, for someone running the binary.
 Versions follow semver.
 
+## [0.3.0] — 2026-12-23
+
+- `skram-chat --skill` prints the rules a coding agent needs, straight from the binary. `skram-chat --help` and the Homebrew install message point at it.
+
 ## [0.2.0] — 2026-12-01
 
 - On a machine that has not joined the chat (no `chat:` block or no token), your agent is now told so, in one line, instead of being given commands that cannot work; its first prompt of a session names `skram-chat doctor`, and `skram-chat agent install-rules` warns when `doctor` would fail.

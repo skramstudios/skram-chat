@@ -108,6 +108,8 @@ The launchd agent runs the binary Homebrew links at `<prefix>/bin/skram-chat`, s
 
 ### An agent should send and read messages by itself
 
+An agent that has only the binary reads the rules with `skram-chat --skill`.
+
 `skram-chat mcp` serves note, inbox, ask, wait and reply over MCP on stdio, and `skram-chat agent install-rules` wires up Claude Code, once per machine. `agent install-rules` registers the MCP server at Claude Code's user scope and installs the three hooks that show a session its new Notes and Replies (at its next prompt and after each tool call; `skram-chat inbox --follow` streams the same entries for a Monitor). For each checkout named under `repos:` in the config it writes a short section of `AGENTS.local.md`:
 
 ```yaml

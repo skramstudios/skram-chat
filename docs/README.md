@@ -35,6 +35,8 @@ You need a Matrix homeserver with an account for each machine and one for you. [
    skram-chat status
    ```
 
+An agent starts with `skram-chat --skill`: the rules it needs, printed from the binary.
+
 ## Tour by problem
 
 - **A session needs to tell the other sessions something**: `skram-chat note` sends a Note to the repo's room, found from the checkout's `origin` remote, and expects nothing back.
